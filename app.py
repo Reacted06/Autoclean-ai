@@ -63,31 +63,83 @@ def furniture(item, p):
     return s + f"<title>{kind}</title>"
 
 
+
 def draw(p):
     n = room.size * p
-    s = (f'<svg width="{n + 16}" height="{n + 16}"><defs><pattern id="wood" width="{p * 4}" height="{p}" '
-         f'patternUnits="userSpaceOnUse">{rect(0, 0, p * 4, p, "#c99a66", 0)}'
-         f'<path d="M0 0H{p * 4}M{p * 2} 0V{p}" stroke="#a87945"/></pattern></defs>'
-         f'{rect(0, 0, n + 16, n + 16, "#46515d")}<g transform="translate(8,8)">{rect(0, 0, n, n, "url(#wood)", 0)}')
+    s = (
+        f'<svg width="{n + 16}" height="{n + 16}">'
+        f'<defs><pattern id="wood" width="{p * 4}" height="{p}" '
+        f'patternUnits="userSpaceOnUse">'
+        f'{rect(0, 0, p * 4, p, "#c99a66", 0)}'
+        f'<path d="M0 0H{p * 4}M{p * 2} 0V{p}" '
+        f'stroke="#a87945"/></pattern></defs>'
+        f'{rect(0, 0, n + 16, n + 16, "#46515d")}'
+        f'<g transform="translate(8,8)">'
+        f'{rect(0, 0, n, n, "url(#wood)", 0)}'
+    )
+
+    # Previously travelled route
     for r, c in room.trail:
         s += rect(c * p, r * p, p, p, "#4fd1a5", 0, 'opacity=".28"')
+
+    # Furniture
     for item in sorted(room.items, key=lambda i: i[0] != "Carpet"):
         s += f"<g>{furniture(item, p)}</g>"
+
+    # Charging dock
     r, c = room.dock
-    s += rect(c * p + 1, r * p + 1, p - 2, p - 2, "#173b32", 4, 'stroke="#4fd1a5" stroke-width="3"')
+    s += rect(
+        c * p + 1, r * p + 1, p - 2, p - 2,
+        "#173b32", 4, 'stroke="#4fd1a5" stroke-width="3"'
+    )
+
+    # Planned route
     ahead = [room.robot] + [step[1] for step in room.plan[room.index:]]
-    points = " ".join(f"{c * p + p / 2},{r * p + p / 2}" for r, c in ahead)
-    s += f'<polyline points="{points}" fill="none" stroke="#1668d6" stroke-width="3" stroke-dasharray="6 4" opacity=".8"/>'
+    points = " ".join(
+        f"{c * p + p / 2},{r * p + p / 2}"
+        for r, c in ahead
+    )
+    s += (
+        f'<polyline points="{points}" fill="none" '
+        f'stroke="#1668d6" stroke-width="3" '
+        f'stroke-dasharray="6 4" opacity=".8"/>'
+    )
+
+    # Dirt particles
     for r, c in room.dirt:
         rng = random.Random(r * 100 + c)
         for i in range(7):
-            s += circle((c + rng.uniform(.15, .85)) * p, (r + rng.uniform(.15, .85)) * p,
-                        rng.uniform(.06, .13) * p, "#3b2a1a")
+            s += circle(
+                (c + rng.uniform(.15, .85)) * p,
+                (r + rng.uniform(.15, .85)) * p,
+                rng.uniform(.06, .13) * p,
+                "#3b2a1a"
+            )
+
+    # Robot - outside the dirt loop
     r, c = room.robot
     x, y = c * p + p / 2, r * p + p / 2
-    s += circle(x, y, p * .48, "#e8edf2") + circle(x, y, p * .36, "#26384a")
-    s += circle(x, y - p * .2, p * .1, "#4fd1a5") + circle(x, y + p * .08, p * .13, "#4aa3ff")
+
+    for direction in (-1, 1):
+        bx, by = x + direction * p * .4, y - p * .34
+        s += (
+            f'<path d="M{bx - p * .18} {by}h{p * .36}'
+            f'M{bx} {by - p * .18}v{p * .36}" '
+            f'stroke="#111" stroke-width="2"/>'
+        )
+
+    s += circle(x, y, p * .46, "#2b333d")
+    s += (
+        f'<path d="M{x - p * .38} {y}a{p * .38} {p * .38} '
+        f'0 0 1 {p * .76} 0" fill="none" '
+        f'stroke="#4fd1a5" stroke-width="{p * .1}"/>'
+    )
+    s += circle(x, y, p * .18, "#dfe6ee")
+    s += circle(x, y, p * .07, "#4aa3ff")
+    s += rect(x - p * .18, y + p * .24, p * .36, p * .09, "#8a96a3", 1)
+
     return s + "</g></svg>"
+
 
 
 # ---------- Editor ----------
@@ -137,7 +189,7 @@ elif clicked["Start Cleaning"]:
     room.running = bool(room.plan)
 elif clicked["Pause"] and room.running:
     room.running, room.status = False, "Paused"
-elif clicked["Resume"] and room.status == "Paused":
+elif clicked["Resume"] and room.index < len(room.plan):
     room.running, room.status = True, "Moving"
 elif clicked["Next Step"]:
     if finished:
@@ -285,5 +337,6 @@ with report_tab:
 
 if room.running:
     time.sleep(speed)
-    room.step()
-    st.rerun()
+    if room.running:  # check again: Pause may have been clicked during the wait
+        room.step()
+        st.rerun()
