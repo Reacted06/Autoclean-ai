@@ -1,0 +1,23 @@
+<!doctype html><body style="margin:0"><div id="box" style="overflow:auto;max-height:700px;cursor:crosshair;user-select:none;touch-action:none"></div>
+<script>
+const box = document.getElementById("box");
+let size = 25, px = 24, drag = null;
+function send(type, data) { parent.postMessage({isStreamlitMessage: true, type: type, ...data}, "*"); }
+function add(e) {
+  const rect = box.firstChild.getBoundingClientRect();
+  const c = Math.floor((e.clientX - rect.left - 8) / px), r = Math.floor((e.clientY - rect.top - 8) / px);
+  if (r >= 0 && c >= 0 && r < size && c < size && !drag.some(d => d[0] == r && d[1] == c)) drag.push([r, c]);
+}
+box.onpointerdown = e => { drag = []; add(e); };
+box.onpointermove = e => { if (drag) add(e); };
+window.onpointerup = () => {
+  if (drag && drag.length) send("streamlit:setComponentValue", {value: {id: Date.now(), cells: drag}, dataType: "json"});
+  drag = null;
+};
+window.onmessage = e => {
+  if (e.data.type != "streamlit:render") return;
+  size = e.data.args.size; px = e.data.args.px; box.innerHTML = e.data.args.svg;
+  send("streamlit:setFrameHeight", {height: Math.min(700, size * px + 34)});
+};
+send("streamlit:componentReady", {apiVersion: 1});
+</script></body>
