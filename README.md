@@ -1,6 +1,5 @@
 # AutoClean AI - An Autonomous Goal-Based Robotic Cleaning Agent
 
-University AI lab, Experiment 8: Automated Planning and Goal-Based Problem Solving.
 
 ## Overview and objectives
 A simulated vacuum perceives a furnished room, identifies dirt as goals, plans, avoids obstacles and acts until the goal holds. The objectives are to demonstrate goal-based planning, BFS search, action preconditions/effects and partial ordering.
